@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install ngspice and sky130 models
+        run: |
+          sudo apt-get update && sudo apt-get install -y ngspice
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/google/skywater-pdk-libs-sky130_fd_pr.git "$RUNNER_TEMP/fd_pr"
+          cd "$RUNNER_TEMP/fd_pr" && git sparse-checkout set models cells/nfet_01v8 cells/pfet_01v8
+      - run: pip install -e ".[dev]"
+      - name: Unit and sky130 integration tests
+        env:
+          SKY130_MODELS: ${{ runner.temp }}/fd_pr
+        run: pytest -v
+      - name: OTA example meets spec in ngspice
+        env:
+          SKY130_MODELS: ${{ runner.temp }}/fd_pr
+        run: python examples/ota_5t.py
