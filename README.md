@@ -2,6 +2,13 @@
 
 **gm/Id lookup tables and transistor sizing for the SkyWater sky130 open source PDK, built on ngspice.**
 
+[![CI](https://github.com/VishwakGanesan/gmidkit/actions/workflows/ci.yml/badge.svg)](https://github.com/VishwakGanesan/gmidkit/actions/workflows/ci.yml)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VishwakGanesan/gmidkit/blob/main/notebooks/quickstart.ipynb)
+
+**[Open the dashboard](https://vishwakganesan.github.io/gmidkit/)** to size a transistor in your browser, with nothing to install.
+
+[![gmidkit dashboard](https://raw.githubusercontent.com/VishwakGanesan/gmidkit/main/docs/dashboard.png)](https://vishwakganesan.github.io/gmidkit/)
+
 The gm/Id method (Jespers & Murmann, *Systematic Design of Analog CMOS Circuits*) sizes
 transistors from simulated lookup tables instead of square-law hand equations, which
 stop working in short-channel and moderate-inversion devices. You pick an inversion
@@ -16,15 +23,25 @@ MATLAB script or a notebook. gmidkit is a small, tested Python package and CLI:
   at any corner (`tt ff ss fs sf`) and temperature.
 - **Look up** any quantity at a bias point or at a gm/Id, with interpolation in all four axes.
 - **Size** a device from a gm or ID target, and **choose L** against a gain or fT spec.
-- **Plot** the standard design charts.
+- **Plot** the standard design charts, or explore them in a browser **dashboard**.
 - Works with an open_pdks install (`volare`) or a plain `skywater-pdk-libs-sky130_fd_pr`
   checkout, and with other PDKs through a small `Device` description.
 
 ## Install
 
 ```bash
-pip install -e ".[plot]"         # Python 3.9+ and numpy; matplotlib for plots
-sudo apt install ngspice          # ngspice 38 or newer
+pip install "gmidkit[plot] @ git+https://github.com/VishwakGanesan/gmidkit"
+```
+
+This needs Python 3.9+ and numpy, plus matplotlib for plots. It is enough for sizing:
+prebuilt `tt`, 27 C tables for all five devices download on first use when you give a
+device name such as `nfet_01v8` in place of a table file.
+
+To simulate your own tables (other corners, temperatures or lengths) you also need
+ngspice 38 or newer and the sky130 models.
+
+```bash
+sudo apt install ngspice
 ```
 
 sky130 models, either way:
@@ -36,15 +53,24 @@ git clone --depth 1 https://github.com/google/skywater-pdk-libs-sky130_fd_pr
 export SKY130_MODELS=$PWD/skywater-pdk-libs-sky130_fd_pr
 ```
 
-Prebuilt `tt`, 27 C tables for all five devices are in [`tables/`](tables), so you can
-skip straight to sizing.
+## Dashboard
+
+```bash
+gmidkit dashboard                 # all prebuilt sky130 tables
+gmidkit dashboard my_nfet_ss.npz  # your own tables
+```
+
+Pick the transistor, gm/Id, L, bias and a gm or ID target, and read off W, gain, fT,
+voltages and capacitances. Click a curve to jump to that L and gm/Id, set a minimum gain
+or fT to find the shortest L that meets it, and copy the result as a command, Python or a
+SPICE line. It runs locally, and the hosted copy is the same page with the prebuilt tables.
 
 ## Command line
 
 ```console
 $ gmidkit sweep nfet_01v8 -o nfet.npz --vsb 0,0.3,0.6,0.9      # 1 to 2 minutes on 4 cores
 
-$ gmidkit size tables/sky130_nfet_01v8_tt.npz --gmid 15 --L 0.5 --vds 0.9 --gm 1m
+$ gmidkit size nfet_01v8 --gmid 15 --L 0.5 --vds 0.9 --gm 1m
 device        nfet_01v8
 W / L         22.36 um / 0.5 um
 gm/Id         15 /V
@@ -62,7 +88,7 @@ Cgs           56.31 fF
 Cgd           5.555 fF
 Cdd           8.636 fF
 
-$ gmidkit choose-l tables/sky130_nfet_01v8_tt.npz --gmid 12 --vds 0.9 --gain-min 50
+$ gmidkit choose-l nfet_01v8 --gmid 12 --vds 0.9 --gain-min 50
   L (um)    gm/gds          fT         ID/W  meets spec
     0.15      20.8   27.92 GHz  17.99 uA/um  
     0.18      41.1   23.68 GHz  17.66 uA/um  
@@ -77,17 +103,17 @@ $ gmidkit choose-l tables/sky130_nfet_01v8_tt.npz --gmid 12 --vds 0.9 --gain-min
 
 Shortest L that meets the spec: 0.25 um
 
-$ gmidkit plot tables/sky130_nfet_01v8_tt.npz --vds 0.9 -o nfet_charts.png
+$ gmidkit plot nfet_01v8 --vds 0.9 -o nfet_charts.png
 ```
 
-![nfet_01v8 design charts](docs/nfet_01v8_charts.png)
+![nfet_01v8 design charts](https://raw.githubusercontent.com/VishwakGanesan/gmidkit/main/docs/nfet_01v8_charts.png)
 
 ## Python
 
 ```python
 from gmidkit import LUT, size, choose_L
 
-n = LUT.load("tables/sky130_nfet_01v8_tt.npz")
+n = LUT.load("nfet_01v8")
 
 n.lookup("GM_GDS", L=0.5, VDS=0.9, GM_ID=15)          # intrinsic gain at gm/Id = 15
 n.lookup("FT", L=0.5, VDS=0.9, GM_ID=[5, 10, 20])     # vectorized
@@ -106,7 +132,7 @@ so NMOS and PMOS tables read the same way.
 
 ## Worked example: a 5-transistor OTA
 
-[`examples/ota_5t.py`](examples/ota_5t.py) sizes an NMOS-input 5T OTA for 20 MHz GBW
+[`examples/ota_5t.py`](https://github.com/VishwakGanesan/gmidkit/blob/main/examples/ota_5t.py) sizes an NMOS-input 5T OTA for 20 MHz GBW
 into 1 pF with 40 dB gain. It iterates the tail-node voltage to account for body effect,
 searches every (L1, L3) pair for the smallest gate area that meets gain with margin, then
 builds the netlist and checks it in ngspice. Prediction and simulation agree within
@@ -164,6 +190,7 @@ lut = characterize(dev, L=[0.28, 0.5, 1, 2], vgs_max=3.3, vds_max=3.3)
 ## Tests
 
 ```bash
+git clone https://github.com/VishwakGanesan/gmidkit && cd gmidkit && pip install -e ".[dev]"
 pytest                                        # synthetic tables, no PDK needed
 SKY130_MODELS=/path/to/sky130_fd_pr pytest    # also runs real sky130 sweeps
 ```

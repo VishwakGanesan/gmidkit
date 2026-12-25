@@ -25,4 +25,6 @@ jobs:
       - name: OTA example meets spec in ngspice
         env:
           SKY130_MODELS: ${{ runner.temp }}/fd_pr
-        run: python examples/ota_5t.py
+        run: |
+          python examples/ota_5t.py | tee ota.txt
+          grep "Meets spec" ota.txt   # fails if the simulation was skipped

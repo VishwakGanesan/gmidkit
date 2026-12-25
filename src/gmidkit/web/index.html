@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gmidkit dashboard</title>
+<meta name="claude:search" content="Interactive gm/Id transistor sizing dashboard for the open source SkyWater sky130 process. Pick a transistor, inversion level, length and a gm or current target, and read the width, gain, fT and capacitances beside four design charts. A sizing calculator for analog circuit design.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Size sky130 transistors with the gm/Id method, in the browser.">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f5f7,#0d0e14);--card:light-dark(#fff,#171922);--ink:light-dark(#14161c,#f0f1f5);
+  --soft:light-dark(#5a606e,#a2a8b8);--line:light-dark(#dde0e6,#2b2f3c);--field:light-dark(#fff,#0f1118);
+  --accent:light-dark(#1d2bd8,#929cff);--on:light-dark(#fff,#0d0e14);--tint:light-dark(#eceefd,#23263f);
+  --warn:light-dark(#8a4600,#ffb86b);--l0:light-dark(#c3c8d2,#4a5063);--l1:light-dark(#6f7686,#a2a8b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums;overflow-x:clip}
+header,main{max-width:1360px;margin:auto;padding-inline:20px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding-block:18px 14px}
+h1{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--soft);flex:1 1 280px}
+a{color:var(--accent)}
+main{display:grid;grid-template-columns:316px minmax(0,1fr);gap:16px;padding-bottom:40px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+#pick{position:sticky;top:16px;display:grid;gap:18px}
+#out{display:grid;gap:16px}
+h2{font-size:15px;margin:0 0 10px}
+fieldset{border:0;margin:0;padding:0}
+legend,.lab{font-weight:600;font-size:14px;padding:0;margin-bottom:7px;display:flex;justify-content:space-between;width:100%;gap:8px}
+.lab output,.hint{font-weight:400;color:var(--soft)}
+.hint{font-size:13px;margin:5px 0 0}
+.opts{display:grid;gap:6px}
+#L{grid-template-columns:repeat(5,1fr)}
+#kind{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.opts label{position:relative;display:flex;align-items:center;justify-content:center;min-height:36px;padding:4px 6px;
+  border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--field);text-align:center}
+#dev label{justify-content:space-between;padding:7px 12px;min-height:44px}
+#dev small{color:var(--soft);font-size:13px}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts label:hover{border-color:var(--accent)}
+.opts label:has(:checked){background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+#dev label:has(:checked) small{color:inherit;font-weight:400}
+.opts label:has(:focus-visible),:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--accent);display:block;cursor:pointer}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.num{display:flex;border:1px solid var(--line);border-radius:8px;background:var(--field);overflow:hidden}
+.num:focus-within{outline:3px solid var(--accent);outline-offset:1px}
+.num input,.num select{border:0;background:none;color:inherit;font:inherit;font-size:16px;height:42px;padding:0 10px;outline:0;width:100%}
+.num select{width:84px;flex:none;padding:0 6px 0 10px;border-left:1px solid var(--line);background:var(--field)}
+.num span{align-self:center;color:var(--soft);padding-right:10px}
+button{font:inherit;font-weight:600;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--accent);padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}button:disabled{color:var(--soft);cursor:default;border-color:var(--line)}
+#read{display:grid;grid-template-columns:minmax(230px,auto) 1fr;gap:16px 36px;align-items:center}
+#wl{font-size:clamp(34px,4.4vw,52px);line-height:1.05;font-weight:650;letter-spacing:-.03em;white-space:nowrap}
+#wl small{font-size:.42em;font-weight:500;color:var(--soft);letter-spacing:0}
+#name{color:var(--soft);margin:0 0 4px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:12px 18px}
+dt{color:var(--soft);font-size:13px}dd{margin:0;font-weight:600;font-size:17px;white-space:nowrap}
+#note{grid-column:1/-1;margin:0;color:var(--warn);font-weight:500}#note:empty{display:none}
+#charts{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px}
+#charts figure{margin:0;position:relative}
+figcaption{font-weight:600;font-size:14px;margin-bottom:2px}figcaption span{font-weight:400;color:var(--soft)}
+svg{display:block;width:100%;height:220px;cursor:crosshair;touch-action:pan-y}
+svg text{fill:var(--soft);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:7px;font-size:13px;line-height:1.35;white-space:nowrap;z-index:2}
+.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.head h2{margin:0}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;color:var(--soft);font-size:13px}
+th,td{text-align:right;padding:6px 8px;border-top:1px solid var(--line);white-space:nowrap}
+thead th{border:0}th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--tint)}
+tr.on{background:var(--tint);font-weight:600}tr.no td{color:var(--soft)}
+td button{border:0;background:none;padding:0 4px;min-height:28px;text-decoration:underline;text-underline-offset:3px}
+#bar{display:none}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--bg);border-radius:8px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.code{margin-top:12px}.code .head{margin-bottom:4px}.code button{min-height:32px;padding:2px 10px;font-size:13px}
+#status{grid-column:1/-1;margin:0}#status:empty{display:none}
+#out[aria-busy=true]{opacity:.45}
+@media(max-width:1100px){.row{grid-template-columns:minmax(0,1fr)}#read{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#pick{position:static}#dev{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#L{grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}.opts label,button{min-height:44px}
+  #dev label{flex-direction:column;align-items:flex-start;justify-content:center}
+  body{padding-bottom:64px}
+  #bar{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;position:fixed;inset:auto 0 0;z-index:5;padding:10px 16px;background:var(--card);border-top:1px solid var(--line);color:inherit;text-decoration:none;font-size:14px}
+  #bar b{font-size:18px}}
+@media(max-width:560px){header,main{padding-inline:16px}.card{padding:14px}#charts{grid-template-columns:minmax(0,1fr)}th,td{padding-inline:4px}table{font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>gmidkit</h1>
+  <p id="sub">Size sky130 transistors with the gm/Id method</p>
+  <a href="https://github.com/VishwakGanesan/gmidkit">Source and docs on GitHub</a>
+</header>
+<main>
+  <form id="pick" class="card" aria-label="Selection">
+    <fieldset><legend>Transistor</legend><div id="dev" class="opts"></div></fieldset>
+    <div>
+      <label class="lab" for="gmid">gm/Id <output id="gmidv"></output></label>
+      <input id="gmid" type="range" min="3" max="28" step="0.5">
+      <div class="ends"><span>Fast, strong inversion</span><span>Efficient, weak</span></div>
+    </div>
+    <fieldset><legend>Length L <output>µm</output></legend><div id="L" class="opts"></div></fieldset>
+    <fieldset><legend>Size it for</legend>
+      <div id="kind" class="opts">
+        <label><input type="radio" name="kind" value="gm">Target gm</label>
+        <label><input type="radio" name="kind" value="id">Target I<sub>D</sub></label>
+      </div>
+      <div class="num"><input id="val" type="number" min="0" step="any" inputmode="decimal" aria-label="Target value"><select id="unit" aria-label="Unit"></select></div>
+    </fieldset>
+    <div class="pair">
+      <div><label class="lab" for="vds">|VDS| <output id="vdsv"></output></label><input id="vds" type="range" step="0.05"></div>
+      <div><label class="lab" for="vsb">|VSB| <output id="vsbv"></output></label><input id="vsb" type="range" step="0.05"></div>
+    </div>
+    <div class="pair">
+      <div><label class="lab" for="gain">Min gain</label><div class="num"><input id="gain" type="number" min="0" step="any" inputmode="decimal" placeholder="any"><span>V/V</span></div></div>
+      <div><label class="lab" for="ft">Min fT</label><div class="num"><input id="ft" type="number" min="0" step="any" inputmode="decimal" placeholder="any"><span>GHz</span></div></div>
+    </div>
+    <div class="pair"><button type="button" id="reset">Reset</button><button type="button" id="link">Copy link</button></div>
+  </form>
+  <div id="out" aria-busy="true">
+    <p id="status" class="card" role="status">Loading the table…</p>
+    <section id="read" class="card" aria-label="Result">
+      <div><p id="name"></p><div id="wl">–</div></div>
+      <dl id="nums"></dl>
+      <p id="note" role="status"></p>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Design charts</h2><span class="hint">One line per L, light is short and dark is long. Click a line to pick that L and gm/Id.</span></div>
+      <div id="charts"></div>
+    </section>
+    <div class="row">
+      <section class="card">
+        <div class="head"><h2 id="lt">Choose L</h2><button type="button" id="best">Use shortest that meets spec</button></div>
+        <table><thead><tr><th>L (µm)</th><th>gm/gds</th><th>fT</th><th>ID/W</th><th>Spec</th></tr></thead><tbody id="rows"></tbody></table>
+      </section>
+      <section class="card">
+        <h2>Take it with you</h2>
+        <div id="codes"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<a id="bar" href="#read" aria-label="Go to the result"></a>
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), G = self.gmidkit;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const NAMES = { nfet_01v8: "NMOS", nfet_01v8_lvt: "NMOS, low VT", pfet_01v8: "PMOS", pfet_01v8_lvt: "PMOS, low VT", pfet_01v8_hvt: "PMOS, high VT" };
+const UNITS = { gm: [["µS", 1e-6], ["mS", 1e-3]], id: [["nA", 1e-9], ["µA", 1e-6], ["mA", 1e-3]] };
+const CHARTS = [
+  { e: "ID_W", name: "Current density", unit: "ID/W", si: "A/µm", log: 1 },
+  { e: "GM_GDS", name: "Intrinsic gain", unit: "gm/gds", si: "", log: 1 },
+  { e: "FT", name: "Speed", unit: "fT", si: "Hz", log: 1 },
+  { e: "FOM", name: "Speed and efficiency", unit: "gm/Id × fT", si: "Hz/V", log: 0 },
+];
+const X0 = 3, X1 = 28;
+const START = { dev: "", gmid: 15, L: 0.5, kind: "gm", val: 1, unit: "mS", vds: 0.9, vsb: 0, gain: "", ft: "" };
+let S = { ...START }, sources = [], T = null, lines = [], wanted = 0;
+const tables = {};
+
+function si(x, unit = "", digits = 4) {
+  if (!Number.isFinite(x)) return "–";
+  if (!x) return `0 ${unit}`.trim();
+  const p = ["f", "p", "n", "µ", "m", "", "k", "M", "G", "T"];
+  let e = Math.min(9, Math.max(0, Math.floor(Math.log10(Math.abs(x)) / 3 + 1e-9) + 5));
+  if (+(x / 10 ** (3 * (e - 5))).toPrecision(digits) >= 1000 && e < 9) e++;
+  return `${+(x / 10 ** (3 * (e - 5))).toPrecision(digits)} ${p[e]}${unit}`.trim();
+}
+const region = g => g < 10 ? "strong inversion" : g <= 18 ? "moderate inversion" : "weak inversion";
+
+// The selection is kept in the address, so a link reopens the same design.
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  for (const k in START) {
+    if (!q.has(k)) continue;
+    const v = q.get(k), text = typeof START[k] === "string" && k !== "gain" && k !== "ft";
+    if (text) S[k] = v;
+    else if (v !== "" && Number.isFinite(+v)) S[k] = +v;
+  }
+}
+function writeHash() {
+  const q = new URLSearchParams();
+  for (const k in S) if (S[k] !== START[k]) q.set(k, S[k]);
+  try { history.replaceState(null, "", "#" + q); } catch { /* some embeds refuse */ }
+}
+const snap = (v, lo, hi, step) => +(Math.round(Math.min(hi, Math.max(lo, v)) / step) * step).toFixed(4);
+function sane() {
+  if (!sources.some(s => s.key === S.dev)) S.dev = sources[0].key;
+  if (!UNITS[S.kind]) S.kind = "gm";
+  if (!UNITS[S.kind].some(u => u[0] === S.unit)) S.unit = UNITS[S.kind][1][0];
+  S.gmid = snap(S.gmid, X0, X1, 0.5);
+  if (T) {
+    const a = T.axes, top = x => x[x.length - 1];
+    S.L = a.L.reduce((b, l) => Math.abs(l - S.L) < Math.abs(b - S.L) ? l : b);
+    S.vds = snap(S.vds, Math.max(0.05, a.vds[0]), top(a.vds), 0.05);
+    S.vsb = a.vsb.length > 1 ? snap(S.vsb, a.vsb[0], top(a.vsb), 0.05) : a.vsb[0];
+  }
+}
+
+function fillForm() {
+  $("dev").innerHTML = sources.map(s => `<label><input type="radio" name="dev" value="${esc(s.key)}"${s.key === S.dev ? " checked" : ""}><span>${esc(NAMES[s.key] || s.key)}</span>${NAMES[s.key] ? `<small>${esc(s.key)}</small>` : ""}</label>`).join("");
+  document.querySelectorAll("[name=kind]").forEach(r => r.checked = r.value === S.kind);
+  $("unit").innerHTML = UNITS[S.kind].map(u => `<option${u[0] === S.unit ? " selected" : ""}>${u[0]}</option>`).join("");
+  $("gmid").value = S.gmid;
+  for (const k of ["val", "gain", "ft"]) if (document.activeElement !== $(k)) $(k).value = S[k];
+  if (!T) return;
+  $("L").innerHTML = T.axes.L.map(l => `<label><input type="radio" name="L" value="${l}"${l === S.L ? " checked" : ""}>${l}</label>`).join("");
+  const a = T.axes;
+  $("vds").min = Math.max(0.05, a.vds[0]); $("vds").max = a.vds[a.vds.length - 1]; $("vds").value = S.vds;
+  $("vsb").min = a.vsb[0]; $("vsb").max = a.vsb[a.vsb.length - 1]; $("vsb").value = S.vsb; $("vsb").disabled = a.vsb.length < 2;
+}
+function labels() {
+  $("gmidv").textContent = `${S.gmid} /V, ${region(S.gmid)}`;
+  $("vdsv").textContent = `${S.vds} V`; $("vsbv").textContent = `${S.vsb} V`;
+}
+
+function trace() { // the four curves for every L at this bias
+  lines = T.axes.L.map(L => {
+    const inv = G.inversion(T, L, S.vsb, S.vds), y = {};
+    for (const c of CHARTS) { const v = G.curve(T, c.e, L, S.vsb, S.vds); y[c.e] = inv.at.map(i => v[i]); }
+    return { L, x: inv.gmid, y };
+  });
+}
+function yAt(l, e, g) {
+  const { x } = l, y = l.y[e];
+  if (!(g <= x[0] && g >= x[x.length - 1])) return NaN;
+  let i = 1; while (i < x.length - 1 && x[i] > g) i++;
+  return x[i - 1] === x[i] ? y[i] : y[i] + (y[i - 1] - y[i]) * (g - x[i]) / (x[i - 1] - x[i]);
+}
+
+function draw() {
+  if (!T) return;
+  CHARTS.forEach((c, n) => {
+    const svg = $("c" + n), w = svg.clientWidth, h = svg.clientHeight, m = { l: 48, r: 12, t: 10, b: 24 };
+    if (!w) return;
+    let lo = Infinity, hi = 0;
+    for (const l of lines) l.x.forEach((g, i) => { const y = l.y[c.e][i]; if (g >= X0 && g <= X1 && y > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); } });
+    if (!(hi > 0)) { svg.innerHTML = ""; c.pos = null; return; }
+    if (c.log) lo = Math.max(lo, hi * 1e-5); // skip the deep subthreshold tail
+    const ticks = [];
+    if (c.log) {
+      lo = 10 ** Math.floor(Math.log10(lo) + 1e-9); hi = 10 ** Math.ceil(Math.log10(hi) - 1e-9);
+      const n = Math.round(Math.log10(hi / lo)), step = n > 4 ? 2 : 1;
+      for (let i = 0; i <= n; i += step) ticks.push(lo * 10 ** i);
+      if (n < 2) for (const k of [2, 5]) for (let i = 0; i < n; i++) ticks.push(lo * k * 10 ** i);
+    } else {
+      lo = 0;
+      const raw = hi / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(s => s * p >= raw) * p;
+      hi = Math.ceil(hi / step) * step;
+      for (let i = 0; i * step <= hi * 1.001; i++) ticks.push(i * step);
+    }
+    const X = g => m.l + (g - X0) / (X1 - X0) * (w - m.l - m.r);
+    const f = c.log ? v => Math.log(v / lo) / Math.log(hi / lo) : v => v / hi;
+    const Y = v => h - m.b - f(v) * (h - m.t - m.b);
+    const shown = v => v > 0 && f(v) >= 0;
+    c.pos = { X, Y, w, m, shown };
+    let s = `<clipPath id="k${n}"><rect x="${m.l}" y="${m.t - 6}" width="${w - m.l}" height="${h - m.t - m.b + 6}"/></clipPath>` + ticks.map(t => `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end">${si(t, "", 3)}</text>`).join("");
+    s += [5, 10, 15, 20, 25].map(t => `<text x="${X(t)}" y="${h - 6}" text-anchor="middle">${t}</text>`).join("");
+    const path = l => {
+      const pts = [[X1, yAt(l, c.e, X1)], ...l.x.map((g, i) => [g, l.y[c.e][i]]).filter(p => p[0] > X0 && p[0] < X1), [X0, yAt(l, c.e, X0)]];
+      return "M" + pts.filter(p => p[1] > 0).map(p => X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("L");
+    };
+    s += `<g clip-path="url(#k${n})">`;
+    lines.forEach((l, i) => {
+      if (l.L !== S.L) s += `<path d="${path(l)}" fill="none" stroke-width="1.5" style="stroke:color-mix(in oklab,var(--l1) ${Math.round(100 * i / Math.max(1, lines.length - 1))}%,var(--l0))"/>`;
+    });
+    const l = lines.find(l => l.L === S.L), y = yAt(l, c.e, S.gmid);
+    s += `<path d="${path(l)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/></g>`;
+    if (shown(y)) s += `<line x1="${X(S.gmid)}" x2="${X(S.gmid)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--accent)" stroke-dasharray="3 4"/><circle cx="${X(S.gmid)}" cy="${Y(y)}" r="5.5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`;
+    svg.innerHTML = s + `<circle class="hov" r="4.5" fill="var(--ink)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>`;
+    svg.setAttribute("aria-label", `${c.name} (${c.unit}) against gm/Id. At L = ${S.L} µm and gm/Id = ${S.gmid} it is ${si(y, c.si)}.`);
+  });
+}
+
+// Nearest line to the pointer, at the pointer's gm/Id.
+function near(c, svg, ev) {
+  if (!c.pos) return null;
+  const b = svg.getBoundingClientRect(), { X, Y, w, m, shown } = c.pos;
+  const g = snap(X0 + (ev.clientX - b.left - m.l) / (w - m.l - m.r) * (X1 - X0), X0, X1, 0.5);
+  let best = null;
+  for (const l of lines) {
+    const y = yAt(l, c.e, g); if (!shown(y)) continue;
+    const d = Math.abs(Y(y) - (ev.clientY - b.top));
+    if (!best || d < best.d) best = { d, L: l.L, g, y, px: X(g), py: Y(y) };
+  }
+  return best;
+}
+
+function code() {
+  const src = sources.find(s => s.key === S.dev).source, u = UNITS[S.kind].find(u => u[0] === S.unit)[1];
+  const t = +(S.val * u).toPrecision(12), cli = `${S.val}${S.unit[0].replace("µ", "u")}`;
+  const sh = /^[\w./-]+$/.test(src) ? src : `'${src.replace(/'/g, "'\\''")}'`;
+  const r = size(), out = [
+    ["Command line", `gmidkit size ${sh} --gmid ${S.gmid} --L ${S.L} \\\n  --vds ${S.vds} --vsb ${S.vsb} --${S.kind} ${cli}`],
+    ["Python", `from gmidkit import LUT, size\n\nlut = LUT.load(${JSON.stringify(src)})\nm = size(lut, gm_id=${S.gmid}, L=${S.L}, VDS=${S.vds},\n         VSB=${S.vsb}, ${S.kind === "gm" ? "gm" : "ID"}=${t})`]];
+  if (r && T.meta.pdk === "sky130") out.push(["SPICE", `xm1 d g s b ${T.meta.model} w=${r.W.toFixed(2)} l=${S.L}`]);
+  return out;
+}
+function size() {
+  const v = S.val * UNITS[S.kind].find(u => u[0] === S.unit)[1];
+  return v > 0 ? G.size(T, { gmid: S.gmid, L: S.L, vds: S.vds, vsb: S.vsb, [S.kind]: v }) : null;
+}
+
+function result() {
+  const r = size(), notes = [];
+  $("name").textContent = `${T.meta.device}, ${T.meta.corner || "?"} corner, ${T.meta.temp} °C`;
+  $("wl").innerHTML = r ? `${+r.W.toPrecision(4)} <small>/</small> ${S.L} <small>µm, W / L</small>` : "–";
+  const dB = r && 20 * Math.log10(r.gain);
+  const rows = r ? [["Drain current", si(r.id, "A")], ["gm", si(r.gm, "S")], ["Gain", `${r.gain.toFixed(1)} (${dB.toFixed(1)} dB)`], ["fT", si(r.ft, "Hz")],
+    ["|VGS|", `${r.vgs.toFixed(3)} V`], ["|VTH|", `${r.vth.toFixed(3)} V`], ["|VDSAT|", `${r.vdsat.toFixed(3)} V`], ["gds", si(r.gds, "S")],
+    ["Cgg", si(r.cgg, "F")], ["Cgs", si(r.cgs, "F")], ["Cgd", si(r.cgd, "F")], ["Cdd", si(r.cdd, "F")]] : [];
+  $("nums").innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  if (!(S.val > 0)) notes.push("Enter a target above zero.");
+  else if (!r) notes.push(`gm/Id = ${S.gmid} is out of reach at this bias. Try a lower gm/Id or a longer L.`);
+  else {
+    if (S.vds < r.vdsat) notes.push(`|VDS| is below |VDSAT|, so the device is in triode. Raise |VDS| above ${r.vdsat.toFixed(2)} V.`);
+    if (r.W < 1) notes.push("W is under 1 µm, where the 5 µm reference table is less accurate. Check this one in simulation.");
+  }
+  $("note").textContent = notes.join(" ");
+  $("bar").innerHTML = r ? `<b>${+r.W.toPrecision(4)} / ${S.L} µm</b><span>${si(r.id, "A", 3)}</span><span>gain ${r.gain.toFixed(0)}</span><span>${si(r.ft, "Hz", 3)}</span>` : "No size at this bias";
+  const spec = S.gain > 0 || S.ft > 0;
+  const list = G.chooseL(T, { gmid: S.gmid, vds: S.vds, vsb: S.vsb, gainMin: +S.gain || 0, ftMin: (+S.ft || 0) * 1e9 });
+  $("lt").textContent = `Choose L at gm/Id = ${S.gmid}`;
+  $("rows").innerHTML = list.map(q => `<tr data-l="${q.L}" class="${q.L === S.L ? "on " : ""}${spec && !q.ok ? "no" : ""}"><td><button type="button" aria-label="Use L = ${q.L} µm"${q.L === S.L ? ' aria-current="true"' : ""}>${q.L}</button></td><td>${Number.isFinite(q.gain) ? q.gain.toFixed(1) : "–"}</td><td>${si(q.ft, "Hz", 3)}</td><td>${si(q.idw, "A/µm", 3)}</td><td>${!spec ? "–" : q.ok ? "✓ meets" : "misses"}</td></tr>`).join("");
+  const best = list.find(q => q.ok);
+  $("best").disabled = !spec || !best; $("best").dataset.l = best ? best.L : "";
+  $("best").textContent = !spec ? "Set a min gain or fT" : best ? `Use shortest that meets spec: ${best.L} µm` : "No L meets this spec";
+  $("codes").innerHTML = (r ? code() : []).map(([k, v]) => `<div class="code"><div class="head"><span>${k}</span><button type="button">Copy</button></div><pre>${esc(v)}</pre></div>`).join("");
+}
+function update(form = true) {
+  sane(); if (form) fillForm(); labels(); writeHash();
+  if (T) { trace(); draw(); result(); }
+}
+
+async function load() {
+  const key = S.dev, turn = ++wanted;
+  $("out").setAttribute("aria-busy", "true"); $("status").textContent = tables[key] ? "" : `Loading ${key}…`;
+  try {
+    if (!tables[key]) {
+      const r = await fetch(`data/${key}.json`);
+      if (!r.ok) throw new Error(await r.text());
+      tables[key] = await G.decode(await r.json());
+    }
+    if (turn !== wanted) return; // a newer choice replaced this one
+    T = tables[key]; $("status").textContent = ""; $("out").setAttribute("aria-busy", "false"); update();
+  } catch (e) {
+    if (turn === wanted) $("status").textContent = `Could not load ${key}: ${e.message}`;
+  }
+}
+async function copy(btn, text) {
+  const was = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch { btn.textContent = "Copy blocked"; }
+  setTimeout(() => btn.textContent = was, 1400);
+}
+
+$("charts").innerHTML = CHARTS.map((c, i) => `<figure><figcaption>${c.name} <span>${c.unit}${c.si ? ", " + c.si : ""}, against gm/Id</span></figcaption><svg id="c${i}" role="img"></svg><div class="tip" hidden></div></figure>`).join("");
+CHARTS.forEach((c, i) => {
+  const svg = $("c" + i), tip = svg.nextElementSibling;
+  const hide = () => { tip.hidden = true; svg.querySelector(".hov")?.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", ev => {
+    const p = near(c, svg, ev); if (!p) return hide();
+    const dot = svg.querySelector(".hov");
+    dot.setAttribute("cx", p.px); dot.setAttribute("cy", p.py); dot.setAttribute("visibility", "visible");
+    tip.hidden = false; tip.textContent = `L ${p.L} µm, gm/Id ${p.g}: ${si(p.y, c.si, 3)}`;
+    tip.style.left = Math.max(0, Math.min(p.px - tip.offsetWidth / 2, svg.clientWidth - tip.offsetWidth)) + "px";
+    const above = p.py - tip.offsetHeight - 12, y0 = svg.previousElementSibling.offsetHeight + 2;
+    tip.style.top = y0 + (above < 0 ? p.py + 14 : above) + "px";
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("click", ev => { const p = near(c, svg, ev); if (p) { S.L = p.L; S.gmid = p.g; update(); } });
+});
+$("pick").addEventListener("submit", e => e.preventDefault());
+$("pick").addEventListener("input", ({ target: t }) => {
+  if (t.name === "dev") { S.dev = t.value; load(); return; }
+  if (t.name === "kind") { S.kind = t.value; S.unit = t.value === "gm" ? "mS" : "µA"; S.val = t.value === "gm" ? 1 : 50; update(); return; }
+  if (t.name === "L") S.L = +t.value;
+  else if (t.id === "unit") S.unit = t.value;
+  else if (t.id === "gain" || t.id === "ft") S[t.id] = t.value === "" ? "" : +t.value;
+  else if (t.id in S) S[t.id] = +t.value;
+  update(false);
+});
+$("rows").addEventListener("click", e => { const r = e.target.closest("tr"); if (r) { S.L = +r.dataset.l; update(); $("rows").querySelector(".on button").focus({ preventScroll: true }); } });
+$("bar").addEventListener("click", e => { e.preventDefault(); $("read").scrollIntoView(); }); // keep the address for the selection
+$("best").addEventListener("click", e => { S.L = +e.currentTarget.dataset.l; update(); });
+$("codes").addEventListener("click", e => { if (e.target.tagName === "BUTTON") copy(e.target, e.target.closest(".code").querySelector("pre").textContent); });
+$("reset").addEventListener("click", () => { S = { ...START, dev: S.dev }; for (const k of ["val", "gain", "ft"]) $(k).value = S[k]; update(); });
+$("link").addEventListener("click", e => copy(e.currentTarget, location.href));
+if (self.top !== self.self) $("link").hidden = true; // an embedded page has no address of its own
+const ro = new ResizeObserver(draw); ro.observe($("charts"));
+
+(async () => {
+  try {
+    sources = await (await fetch("data/index.json")).json();
+    readHash(); sane(); fillForm(); labels(); await load();
+  } catch (e) { $("status").textContent = `Could not load the tables: ${e.message}`; }
+})();
+}
+</script>
+</body>
+</html>

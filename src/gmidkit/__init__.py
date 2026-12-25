@@ -6,4 +6,4 @@ from .size import Sizing, choose_L, size
 from .sweep import characterize
 
 __all__ = ["LUT", "Device", "sky130", "characterize", "size", "choose_L", "Sizing"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
