@@ -37,7 +37,7 @@ gm1 = 1.2 * 2 * math.pi * GBW * CL
 id1 = gm1 / GMID_IN
 
 # 2. Bias point. The pair's source sits at VCM - VGS1, which sets its VSB,
-#    which changes VGS1, so iterate. Both depend on L, so solve per candidate.
+#    which changes VGS1, so iterate. 
 def design(L1, L3, L5=1.0):
     vs = 0.3
     for _ in range(10):
