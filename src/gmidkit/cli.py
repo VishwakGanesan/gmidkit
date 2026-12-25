@@ -1,4 +1,4 @@
-"""Command line interface: ``gmidkit sweep | info | size | choose-l | plot``."""
+"""Command line interface: ``gmidkit sweep | info | size | choose-l | plot | dashboard``."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ from .size import choose_L, si, size
 from .sweep import characterize
 
 _SI = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9}
+
+
+_LUT_HELP = "table .npz file, or a sky130 device name to use its prebuilt table"
 
 
 def num(text: str) -> float:
@@ -78,6 +81,14 @@ def _cmd_plot(a):
         print(f"Wrote {a.vgs_out}")
 
 
+def _cmd_dashboard(a):
+    from .dashboard import build, serve
+    if a.build:
+        print(f"Wrote {build(a.build, a.lut)}")
+    else:
+        serve(a.lut, a.port, not a.no_browser)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="gmidkit", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -102,11 +113,11 @@ def main(argv=None):
     s.set_defaults(func=_cmd_sweep)
 
     i = sub.add_parser("info", help="describe a lookup table")
-    i.add_argument("lut")
+    i.add_argument("lut", help=_LUT_HELP)
     i.set_defaults(func=_cmd_info)
 
     z = sub.add_parser("size", help="size a device for a gm/Id and a gm or ID target")
-    z.add_argument("lut")
+    z.add_argument("lut", help=_LUT_HELP)
     z.add_argument("--gmid", type=num, required=True)
     z.add_argument("--L", type=num, required=True, help="length in um")
     z.add_argument("--vds", type=num, required=True)
@@ -118,7 +129,7 @@ def main(argv=None):
     z.set_defaults(func=_cmd_size)
 
     c = sub.add_parser("choose-l", help="tabulate gain and fT versus L at one gm/Id")
-    c.add_argument("lut")
+    c.add_argument("lut", help=_LUT_HELP)
     c.add_argument("--gmid", type=num, required=True)
     c.add_argument("--vds", type=num, required=True)
     c.add_argument("--vsb", type=num, default=0.0)
@@ -128,17 +139,24 @@ def main(argv=None):
     c.set_defaults(func=_cmd_choose)
 
     pl = sub.add_parser("plot", help="draw gm/Id design charts")
-    pl.add_argument("lut")
+    pl.add_argument("lut", help=_LUT_HELP)
     pl.add_argument("--vds", type=num, required=True)
     pl.add_argument("--vsb", type=num, default=0.0)
     pl.add_argument("-o", "--out", default="charts.png")
     pl.add_argument("--vgs-out", help="also draw gm/Id vs VGS to this file")
     pl.set_defaults(func=_cmd_plot)
 
+    d = sub.add_parser("dashboard", help="pick and size devices in the browser")
+    d.add_argument("lut", nargs="*", help=_LUT_HELP + " (default: all prebuilt tables)")
+    d.add_argument("--port", type=int, default=8130, help="local port, 0 for any free one")
+    d.add_argument("--no-browser", action="store_true", help="print the address and do not open it")
+    d.add_argument("--build", metavar="DIR", help="write a static site to DIR and exit")
+    d.set_defaults(func=_cmd_dashboard)
+
     a = p.parse_args(argv)
     try:
         a.func(a)
-    except (ValueError, FileNotFoundError, RuntimeError, TypeError) as e:
+    except (ValueError, RuntimeError, TypeError, OSError) as e:
         print(f"gmidkit: error: {e}", file=sys.stderr)
         return 1
     return 0

@@ -10,7 +10,7 @@
 
 Spec: VDD = 1.8 V, CL = 1 pF, GBW >= 20 MHz, DC gain >= 40 dB, input CM = 1.0 V.
 
-Run from the repository root after generating the tables:
+Run from the repository root. The check at the end needs ngspice and the sky130 models:
     python examples/ota_5t.py
 """
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from gmidkit import LUT, choose_L, size
+from gmidkit import LUT, size, sky130
 from gmidkit.size import si
 
 HERE = Path(__file__).resolve().parent.parent
@@ -83,9 +83,12 @@ def simulate():
     if not shutil.which("ngspice"):
         print("ngspice not found, skipping simulation")
         return None
-    inc = "\n".join(N.meta["includes"])
-    if P.meta["includes"] != N.meta["includes"]:
-        inc += "\n" + "\n".join(l for l in P.meta["includes"] if l not in N.meta["includes"])
+    try:  # the models on this machine, not the paths saved in the tables
+        n_inc, p_inc = sky130("nfet_01v8").includes, sky130("pfet_01v8").includes
+    except FileNotFoundError as e:
+        print(f"Skipping simulation. {e}")
+        return None
+    inc = "\n".join(n_inc + [l for l in p_inc if l not in n_inc])
     vbn = m5.vgs
     net = f"""* 5T OTA sized by gmidkit
 {inc}
@@ -119,6 +122,8 @@ meas ac ugf when g=0
         for key in ("a0", "ugf", "i(vdd)", "v(t)", "v(out)"):
             if parts[:2] == [key, "="]:
                 vals[key] = float(parts[2])
+    if len(vals) < 5:
+        sys.exit(f"ngspice did not finish the simulation:\n{out}")
     return vals
 
 

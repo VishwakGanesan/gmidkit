@@ -55,7 +55,12 @@ class LUT:
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "LUT":
-        with np.load(path, allow_pickle=False) as z:
+        """Read a table from a ``.npz`` file, or a prebuilt one by device name.
+
+        ``LUT.load("nfet_01v8")`` downloads the prebuilt sky130 table on first use.
+        """
+        from .tables import resolve
+        with np.load(resolve(path), allow_pickle=False) as z:
             axes = {a: z[f"ax_{a}"] for a in AXES}
             data = {k[2:]: z[k].astype(np.float64) for k in z.files if k.startswith("p_")}
             meta = json.loads(str(z["meta"]))

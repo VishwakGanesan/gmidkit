@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gmidkit"
-version = "0.1.0"
+dynamic = ["version"]
 description = "gm/Id lookup tables and transistor sizing for open source PDKs (SkyWater sky130) using ngspice"
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{name = "Vishwak Ganesan"}]
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.22"]
@@ -15,15 +16,24 @@ keywords = ["analog", "gm/Id", "sky130", "ngspice", "eda", "transistor sizing"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
-  "License :: OSI Approved :: Apache Software License",
 ]
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.5"]
 dev = ["pytest>=7", "matplotlib>=3.5"]
 
+[project.urls]
+Homepage = "https://github.com/VishwakGanesan/gmidkit"
+Issues = "https://github.com/VishwakGanesan/gmidkit/issues"
+
 [project.scripts]
 gmidkit = "gmidkit.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "gmidkit.__version__"}
+
+[tool.setuptools.package-data]
+gmidkit = ["web/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
